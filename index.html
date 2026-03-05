@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <title>LumiRead</title>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,400;1,600&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+
+<!-- ══════════ LANDING ══════════ -->
+<div id="screenLanding" class="screen active">
+  <div class="land-nav">
+    <div class="land-brand">📖 <strong>LumiRead</strong></div>
+    <button id="themeToggleLib" class="icon-btn">🌙</button>
+  </div>
+  <div class="land-hero">
+    <div class="neon-tag">⚡ Level up brothers ⚡</div>
+    <h1 class="hero-h1">Your Books.<br/><em>Reimagined.</em></h1>
+    <p class="hero-sub">Highlights · Notes · Bookmarks · Search</p>
+    <label class="upload-box" id="uploadZone">
+      <input type="file" id="fileInput" accept=".pdf" multiple hidden/>
+      <div class="upload-ico">📂</div>
+      <div class="upload-txt">Tap to upload PDF</div>
+      <div class="upload-hint">Multiple files · Stored offline</div>
+    </label>
+  </div>
+  <div class="lib-header">
+    <h2>My Library</h2>
+    <div class="lib-header-r">
+      <input id="libSearch" class="lib-search" type="text" placeholder="Search…"/>
+      <button id="clearLibBtn" class="btn-danger-sm">Clear</button>
+    </div>
+  </div>
+  <div id="libraryGrid" class="lib-grid">
+    <div class="empty-lib"><span>📚</span><p>No books yet — upload a PDF above!</p></div>
+  </div>
+  <div class="stats-row">
+    <div class="stat-chip"><span>🔥</span><b id="streakCount">0</b><small>streak</small></div>
+    <div class="stat-chip"><span>⏱️</span><b id="totalTime">0m</b><small>today</small></div>
+    <div class="stat-chip"><span>📚</span><b id="bookCount">0</b><small>books</small></div>
+  </div>
+</div>
+
+<!-- ══════════ READER ══════════ -->
+<div id="screenReader" class="screen">
+  <div class="rdr-top" id="rdrTop">
+    <button id="backToLib" class="icon-btn">◀</button>
+    <span id="bookTitle" class="rdr-title">—</span>
+    <div style="display:flex;gap:.25rem;margin-left:auto;flex-shrink:0">
+      <button id="themeToggleReader" class="icon-btn">🌙</button>
+      <button id="menuBtn" class="icon-btn">⋮</button>
+    </div>
+  </div>
+  <div class="prog-strip"><div id="progFill" class="prog-fill"></div></div>
+  <div id="pdfArea" class="pdf-area">
+    <div id="pdfScroller" class="pdf-scroller">
+      <div id="pdfPages" class="pdf-pages"></div>
+    </div>
+    <canvas id="drawCanvas" class="draw-canvas hidden"></canvas>
+    <div id="stickyLayer" class="sticky-layer"></div>
+  </div>
+  <!-- Highlight colour picker — slides up when hlBtn tapped with selection -->
+  <div id="hlPickerBar" class="hl-picker-bar hidden">
+    <span class="hl-pk-label">Highlight:</span>
+    <button class="hl-pk-btn active" data-col="#FFEAA7" style="background:#FFEAA7" title="Yellow"></button>
+    <button class="hl-pk-btn" data-col="#81ECEC" style="background:#81ECEC" title="Cyan"></button>
+    <button class="hl-pk-btn" data-col="#55EFC4" style="background:#55EFC4" title="Green"></button>
+    <button class="hl-pk-btn" data-col="#FAB1A0" style="background:#FAB1A0" title="Pink"></button>
+    <button class="hl-pk-btn" data-col="#A29BFE" style="background:#A29BFE" title="Purple"></button>
+    <button class="hl-pk-btn" data-col="#FD79A8" style="background:#FD79A8" title="Rose"></button>
+  </div>
+  <div class="rdr-bottom" id="rdrBottom">
+    <button class="nav-arr" id="prevPage">‹</button>
+    <div class="page-pill">
+      <input type="number" id="pageInput" class="page-inp" min="1" value="1"/>
+      <span class="page-sep">/<span id="totalPagesLabel">1</span></span>
+    </div>
+    <button class="nav-arr" id="nextPage">›</button>
+    <div class="btm-divider"></div>
+    <button class="btm-btn" id="notesTabBtn" title="Notes">📝</button>
+    <button class="btm-btn" id="bookmarkTabBtn" title="Bookmark">🔖</button>
+    <button class="btm-btn" id="searchTabBtn" title="Search">🔎</button>
+    <button class="btm-btn" id="hlBtn" title="Highlight selected text">🖍️</button>
+    <button class="btm-btn" id="hiliteTabBtn" title="View highlights">★</button>
+    <button class="btm-btn" id="moreTabBtn" title="Tools">🛠️</button>
+  </div>
+</div>
+
+<!-- ══════════ SHEETS ══════════ -->
+<div class="sheet-backdrop hidden" id="sheetBackdrop"></div>
+
+<div class="sheet hidden" id="sheetNotes">
+  <div class="sheet-drag"></div>
+  <div class="sheet-hd"><span id="notesPgLbl" class="sheet-title">Notes</span><button class="sheet-x">✕</button></div>
+  <div class="sheet-body">
+    <textarea id="notesEditor" class="sheet-ta" placeholder="Write notes for this page…"></textarea>
+    <div class="sheet-row"><button id="saveNoteBtn" class="btn-primary">💾 Save</button><span id="noteSavedMsg" class="ok-msg"></span></div>
+    <div class="sheet-list-hdr">All Notes</div>
+    <div id="allNotesList" class="sheet-list"></div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="sheetBookmarks">
+  <div class="sheet-drag"></div>
+  <div class="sheet-hd"><span class="sheet-title">Bookmarks</span><button class="sheet-x">✕</button></div>
+  <div class="sheet-body">
+    <button id="addBookmarkBtn" class="btn-primary" style="width:100%">🔖 Bookmark This Page</button>
+    <div id="bmList" class="sheet-list" style="margin-top:.75rem"></div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="sheetSearch">
+  <div class="sheet-drag"></div>
+  <div class="sheet-hd"><span class="sheet-title">Search</span><button class="sheet-x">✕</button></div>
+  <div class="sheet-body">
+    <div class="search-row">
+      <input id="searchInput" type="text" class="search-inp" placeholder="Search in PDF…"/>
+      <button id="searchBtn" class="btn-go">Go</button>
+    </div>
+    <div class="search-nav">
+      <button id="prevMatch" class="btn-nav">↑ Prev</button>
+      <span id="matchLabel" class="match-lbl">0 / 0</span>
+      <button id="nextMatch" class="btn-nav">Next ↓</button>
+    </div>
+    <div id="searchResults" class="sheet-list"></div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="sheetHilite">
+  <div class="sheet-drag"></div>
+  <div class="sheet-hd"><span class="sheet-title">Highlights</span><button class="sheet-x">✕</button></div>
+  <div class="sheet-body">
+    <p class="sheet-hint">Select text on the PDF, then tap a colour below.</p>
+    <div id="swatchRow" class="swatch-row">
+      <button class="swatch sel" data-col="#FFEAA7" style="background:#FFEAA7"></button>
+      <button class="swatch" data-col="#81ECEC" style="background:#81ECEC"></button>
+      <button class="swatch" data-col="#55EFC4" style="background:#55EFC4"></button>
+      <button class="swatch" data-col="#FAB1A0" style="background:#FAB1A0"></button>
+      <button class="swatch" data-col="#A29BFE" style="background:#A29BFE"></button>
+      <button class="swatch" data-col="#FD79A8" style="background:#FD79A8"></button>
+    </div>
+    <div id="hiliteList" class="sheet-list"></div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="sheetMore">
+  <div class="sheet-drag"></div>
+  <div class="sheet-hd"><span class="sheet-title">Tools</span><button class="sheet-x">✕</button></div>
+  <div class="sheet-body">
+    <div class="tool-sec">Zoom</div>
+    <div class="tool-row">
+      <button class="tool-chip" id="zoomOut">− Zoom Out</button>
+      <span id="zoomLabel" class="zoom-disp">Auto</span>
+      <button class="tool-chip" id="zoomIn">+ Zoom In</button>
+    </div>
+    <div class="tool-row">
+      <button class="tool-chip tog" id="fitWidthBtn">↔ Fit Width</button>
+      <button class="tool-chip tog" id="fitPageBtn">⊡ Fit Page</button>
+    </div>
+    <button class="tool-full tog" id="scrollModeBtn">≡ Continuous Scroll</button>
+    <div class="tool-sec">Reading</div>
+    <button class="tool-full tog" id="ttsBtn">🔊 Read Aloud</button>
+    <button class="tool-full tog" id="focusBtn">🎯 Focus Mode</button>
+    <div class="tool-sec">Draw</div>
+    <button class="tool-full tog" id="drawBtn">✏️ Draw Mode</button>
+    <div class="tool-row" style="align-items:center;gap:.6rem">
+      <span class="tool-lbl">Colour:</span>
+      <input type="color" id="drawColourPicker" value="#4F46E5" class="colour-pick"/>
+    </div>
+    <div class="tool-sec">Notes</div>
+    <button class="tool-full" id="addStickyBtn">🗒️ Add Sticky Note</button>
+    <div class="tool-sec">Study</div>
+    <button class="tool-full" id="studyModeBtn">📖 Study Mode</button>
+    <button class="tool-full" id="genSummaryBtn">🧠 Summary</button>
+    <div id="summaryBox" class="summary-box"></div>
+    <div class="tool-sec">Export</div>
+    <button class="tool-full" id="exportTxtBtn">📄 Export TXT</button>
+    <button class="tool-full" id="exportMdBtn">📝 Export Markdown</button>
+    <button class="tool-full" id="exportPdfBtn">🖨️ Print / PDF</button>
+    <div class="tool-sec">Security</div>
+    <button class="tool-full" id="lockBtn">🔐 Password Lock</button>
+    <div class="tool-sec">Dictionary</div>
+    <p class="sheet-hint">Double-tap any word on the PDF.</p>
+    <div id="dictBox" class="dict-box"></div>
+  </div>
+</div>
+
+<!-- ══════════ OVERLAYS ══════════ -->
+<div class="modal hidden" id="lockModal">
+  <div class="modal-card">
+    <div class="modal-ico">🔐</div>
+    <h3 id="lockModalTitle">Set Password</h3>
+    <input type="password" id="lockInput" placeholder="Enter password…"/>
+    <div class="modal-btns">
+      <button class="btn-primary" id="lockConfirm">Confirm</button>
+      <button class="btn-ghost" id="lockCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="word-popup hidden" id="wordPopup">
+  <button class="wp-x" id="wpClose">✕</button>
+  <div class="wp-word" id="wpWord"></div>
+  <div class="wp-phon" id="wpPhon"></div>
+  <div class="wp-pos" id="wpPos"></div>
+  <div class="wp-def" id="wpDef">Looking up…</div>
+</div>
+
+<div class="tts-bar hidden" id="ttsBar">
+  🔊 <span id="ttsLabel">Reading…</span>
+  <button id="ttsStopBtn" class="tts-stop">■ Stop</button>
+</div>
+
+<!-- hlTbCopy kept for JS compat -->
+<span id="hlTbCopy" style="display:none"></span>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
